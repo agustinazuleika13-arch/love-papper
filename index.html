@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Circle Territory IO</title>
+<style>
+  :root {
+    --bg-outer: #fff5f8;
+    --card-bg: rgba(255, 255, 255, 0.88);
+    --ink: #2b1722;
+    --muted: #785566;
+    --accent: #ff4d8d;
+    --accent-2: #ff7a3d;
+    --shadow: 0 18px 45px rgba(255, 77, 141, 0.16);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    touch-action: none;
+    background: radial-gradient(circle at top left, #ffe6f0 0%, #fff7f2 52%, #ffeef5 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+  }
+
+  #gameCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    touch-action: none;
+  }
+
+  .hud {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .panel {
+    background: var(--card-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 77, 141, 0.16);
+    box-shadow: var(--shadow);
+    border-radius: 18px;
+    padding: 10px 14px;
+    pointer-events: auto;
+  }
+
+  .stat-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .stat-item span {
+    display: block;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+
+  .stat-value {
+    font-size: 16px;
+    color: var(--ink);
+  }
+
+  .leaderboard {
+    min-width: 150px;
+    max-width: 210px;
+  }
+
+  .leaderboard-title {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .lb-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    margin: 4px 0;
+  }
+
+  .lb-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    overflow: hidden;
+  }
+
+  .lb-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .lb-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(43, 23, 34, 0.24);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    z-index: 20;
+    transition: opacity 0.2s ease;
+  }
+
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .modal {
+    width: 100%;
+    max-width: 390px;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 26px;
+    padding: 24px 22px;
+    box-shadow: 0 24px 60px rgba(43, 23, 34, 0.22);
+    border: 1px solid rgba(255, 77, 141, 0.18);
+    text-align: center;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, rgba(255, 77, 141, 0.14), rgba(255, 122, 61, 0.14));
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+
+  p.desc {
+    margin: 0 0 18px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .field-group {
+    text-align: left;
+    margin-bottom: 16px;
+  }
+
+  .field-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1.5px solid #f0d4e0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    background: #fff9fb;
+    outline: none;
+  }
+
+  input[type="text"]:focus {
+    border-color: var(--accent);
+  }
+
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+
+  .swatch {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 3px solid transparent;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+  }
+
+  .swatch.active {
+    transform: scale(1.12);
+    border-color: var(--ink);
+  }
+
+  .btn-play {
+    width: 100%;
+    border: none;
+    border-radius: 16px;
+    padding: 14px 18px;
+    font-size: 15px;
+    font-weight: 800;
+    color: #fff;
+    cursor: pointer;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 12px 26px rgba(255, 77, 141, 0.34);
+    transition: transform 0.12s ease;
+  }
+
+  .btn-play:active {
+    transform: scale(0.98);
+  }
+
+  .hint-bar {
+    position: fixed;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(8px);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 9;
+    border: 1px solid rgba(255, 77, 141, 0.12);
+  }
+
+  @media (max-width: 600px) {
+    .hud {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .leaderboard {
+      max-width: none;
+      width: 100%;
+      padding: 8px 12px;
+    }
+    .lb-list {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+    }
+    .lb-item {
+      margin: 0;
+      flex-shrink: 0;
+      background: rgba(255, 240, 246, 0.75);
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+  }
+</style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="hud">
+    <div class="panel stat-row">
+      <div class="stat-item">
+        <span>Wilayah</span>
+        <div class="stat-value" id="territoryPct">0.0%</div>
+      </div>
+      <div class="stat-item">
+        <span>Skor</span>
+        <div class="stat-value" id="scoreVal">0</div>
+      </div>
+      <div class="stat-item">
+        <span>Eliminasi</span>
+        <div class="stat-value" id="killsVal">0</div>
+      </div>
+    </div>
+
+    <div class="panel leaderboard">
+      <div class="leaderboard-title">Peringkat</div>
+      <div class="lb-list" id="lbList"></div>
+    </div>
+  </div>
+
+  <div class="hint-bar" id="hintBar">HP: Sentuh &amp; geser arah • Laptop: Arahkan kursor / Panah / A-D</div>
+
+  <div class="overlay" id="menuOverlay">
+    <div class="modal">
+      <div class="badge">Gerak Bebas Melingkar</div>
+      <h1 id="modalTitle">Circle Territory</h1>
+      <p class="desc" id="modalDesc">
+        Kelilingi area secara bebas tanpa garis kotak kaku, tutup loop untuk merebut wilayah bulat, dan potong ekor lawan!
+      </p>
+
+      <div class="field-group">
+        <label class="field-label" for="playerName">Nama Pemain</label>
+        <input type="text" id="playerName" maxlength="14" value="Kamu" placeholder="Masukkan nama..." />
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Warna Wilayah &amp; Karakter</label>
+        <div class="swatches" id="swatches"></div>
+      </div>
+
+      <button class="btn-play" id="startBtn">Mulai Main</button>
+    </div>
+  </div>
+
+  <script>
+    const PALETTE = [
+      { name: "Flamingo", main: "#ff4d8d", light: "#ff8ab5", dark: "#c92563" },
+      { name: "Sunset", main: "#ff7a3d", light: "#ffa77d", dark: "#cf4e13" },
+      { name: "Berry", main: "#b84dff", light: "#d694ff", dark: "#8222c9" },
+      { name: "Coral", main: "#ff5c6c", light: "#ff99a3", dark: "#cc293a" },
+      { name: "Apricot", main: "#ff9e2c", light: "#ffc278", dark: "#c96e00" },
+      { name: "Rose", main: "#ec4899", light: "#f693c5", dark: "#b51d69" }
+    ];
+
+    const BOT_NAMES = ["Mochi", "Peach", "Nana", "Boba", "Kiko", "Lumi", "Zuzu", "Ceri"];
+    const WORLD_RADIUS = 1350;
+    const BASE_SPEED = 215;
+    const TURN_RATE = 4.6;
+    const PLAYER_RADIUS = 13;
+    const TRAIL_SAMPLE_DIST = 11;
+    const TERRITORY_SAMPLE_STEP = 16;
+
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const territoryPctEl = document.getElementById("territoryPct");
+    const scoreValEl = document.getElementById("scoreVal");
+    const killsValEl = document.getElementById("killsVal");
+    const lbListEl = document.getElementById("lbList");
+    const menuOverlay = document.getElementById("menuOverlay");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalDesc = document.getElementById("modalDesc");
+    const playerNameInput = document.getElementById("playerName");
+    const swatchesEl = document.getElementById("swatches");
+    const startBtn = document.getElementById("startBtn");
+
+    let selectedColorIdx = 0;
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    let players = [];
+    let running = false;
+    let lastTime = 0;
+
+    const input = {
+      activePointer: false,
+      pointerId: null,
+      originX: 0,
+      originY: 0,
+      currX: 0,
+      currY: 0,
+      targetAngle: null,
+      keys: { left: false, right: false }
+    };
+
+    function buildSwatches() {
+      swatchesEl.innerHTML = "";
+      PALETTE.forEach((col, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "swatch" + (idx === selectedColorIdx ? " active" : "");
+        btn.style.background = `linear-gradient(135deg, ${col.light}, ${col.main})`;
+        btn.title = col.name;
+        btn.addEventListener("click", () => {
+          selectedColorIdx = idx;
+          document.querySelectorAll(".swatch").forEach((el, i) => {
+            el.classList.toggle("active", i === idx);
+          });
+        });
+        swatchesEl.appendChild(btn);
+      });
+    }
+
+    function resizeCanvas() {
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function normalizeAngle(a) {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    }
+
+    function createInitialCircleBlobs(cx, cy, baseR) {
+      const blobs = [{ x: cx, y: cy, r: baseR }];
+      const count = 6;
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count;
+        const dist = baseR * 0.45;
+        blobs.push({
+          x: cx + Math.cos(ang) * dist,
+          y: cy + Math.sin(ang) * dist,
+          r: baseR * 0.68
+        });
+      }
+      return blobs;
+    }
+
+    function spawnPlayer({ name, color, isHuman, spawnX, spawnY }) {
+      const angle = Math.random() * Math.PI * 2;
+      return {
+        id: Math.random().toString(36).slice(2, 9),
+        name,
+        color,
+        isHuman,
+        alive: true,
+        x: spawnX,
+        y: spawnY,
+        angle,
+        desiredAngle: angle,
+        radius: PLAYER_RADIUS,
+        speed: BASE_SPEED,
+        trail: [],
+        blobs: createInitialCircleBlobs(spawnX, spawnY, 72),
+        kills: 0,
+        score: 0,
+        areaEstimate: 0,
+        aiTimer: 0.4 + Math.random() * 0.8
+      };
+    }
+
+    function findSafeSpawn() {
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const r = Math.sqrt(Math.random()) * (WORLD_RADIUS * 0.62);
+        const theta = Math.random() * Math.PI * 2;
+        const x = Math.cos(theta) * r;
+        const y = Math.sin(theta) * r;
+        const safe = players.every((p) => !p.alive || Math.hypot(p.x - x, p.y - y) > 240);
+        if (safe) return { x, y };
+      }
+      return { x: 0, y: 0 };
+    }
+
+    function startGame() {
+      const rawName = (playerNameInput.value || "").trim();
+      const humanName = rawName || "Kamu";
+      const humanColor = PALETTE[selectedColorIdx];
+
+      players = [];
+      const humanSpawn = findSafeSpawn();
+      players.push(
+        spawnPlayer({
+          name: humanName,
+          color: humanColor,
+          isHuman: true,
+          spawnX: humanSpawn.x,
+          spawnY: humanSpawn.y
+        })
+      );
+
+      const availableColors = PALETTE.filter((_, idx) => idx !== selectedColorIdx);
+      const shuffledNames = [...BOT_NAMES].sort(() => Math.random() - 0.5);
+
+      for (let i = 0; i < 7; i++) {
+        const sp = findSafeSpawn();
+        const col = availableColors[i % availableColors.length];
+        const botName = shuffledNames[i % shuffledNames.length];
+        players.push(
+          spawnPlayer({
+            name: botName,
+            color: col,
+            isHuman: false,
+            spawnX: sp.x,
+            spawnY: sp.y
+          })
+        );
+      }
+
+      input.targetAngle = null;
+      running = true;
+      menuOverlay.classList.add("hidden");
+      lastTime = performance.now();
+    }
+
+    function isPointInTerritory(player, px, py) {
+      for (let i = 0; i < player.blobs.length; i++) {
+        const b = player.blobs[i];
+        const dx = px - b.x;
+        const dy = py - b.y;
+        if (dx * dx + dy * dy <= b.r * b.r) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function pruneRedundantBlobs(player) {
+      if (player.blobs.length > 48) {
+        const recent = player.blobs.slice(-26);
+        const olderSorted = player.blobs
+          .slice(0, -26)
+          .sort((a, b) => b.r - a.r)
+          .slice(0, 22);
+        player.blobs = [...olderSorted, ...recent];
+      }
+    }
+
+    function captureTrailAsBlobs(player) {
+      if (player.trail.length < 4) {
+        player.trail = [];
+        return;
+      }
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      let sumX = 0, sumY = 0;
+      for (const pt of player.trail) {
+        if (pt.x < minX) minX = pt.x;
+        if (pt.y < minY) minY = pt.y;
+        if (pt.x > maxX) maxX = pt.x;
+        if (pt.y > maxY) maxY = pt.y;
+        sumX += pt.x;
+        sumY += pt.y;
+      }
+
+      const avgR = Math.max(24, Math.min(82, Math.hypot(maxX - minX, maxY - minY) * 0.24));
+      const newBlobs = [];
+      const step = Math.max(1, Math.floor(player.trail.length / 10));
+
+      for (let i = 0; i < player.trail.length; i += step) {
+        const pt = player.trail[i];
+        if (Math.hypot(pt.x, pt.y) + avgR * 0.5 < WORLD_RADIUS) {
+          newBlobs.push({
+            x: pt.x,
+            y: pt.y,
+            r: avgR * (0.72 + Math.random() * 0.35)
+          });
+        }
+      }
+
+      const cx = sumX / player.trail.length;
+      const cy = sumY / player.trail.length;
+      if (Math.hypot(cx, cy) + avgR * 0.6 < WORLD_RADIUS) {
+        newBlobs.push({ x: cx, y: cy, r: avgR * 1.05 });
+      }
+
+      player.blobs.push(...newBlobs);
+      pruneRedundantBlobs(player);
+      player.trail = [];
+      player.score += newBlobs.length * 25;
+    }
+
+    function eliminatePlayer(victim, killer) {
+      if (!victim.alive) return;
+      victim.alive = false;
+      victim.trail = [];
+      if (killer && killer.alive && killer.id !== victim.id) {
+        killer.kills += 1;
+        killer.score += 150;
+      }
+
+      if (victim.isHuman) {
+        running = false;
+        modalTitle.textContent = "Permainan Selesai";
+        modalDesc.textContent = killer
+          ? `Tereliminasi oleh ${killer.name}! Skor akhir kamu ${victim.score} poin.`
+          : `Keluar dari batas arena bulat! Skor akhir kamu ${victim.score} poin.`;
+        startBtn.textContent = "Main Lagi";
+        menuOverlay.classList.remove("hidden");
+      } else {
+        setTimeout(() => {
+          if (!running) return;
+          const sp = findSafeSpawn();
+          const col = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+          const name = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
+          const idx = players.findIndex((p) => p.id === victim.id);
+          if (idx !== -1) {
+            players[idx] = spawnPlayer({
+              name,
+              color: col,
+              isHuman: false,
+              spawnX: sp.x,
+              spawnY: sp.y
+            });
+          }
+        }, 1600);
+      }
+    }
+
+    function updateBotSteering(bot, dt) {
+      bot.aiTimer -= dt;
+      const distCenter = Math.hypot(bot.x, bot.y);
+
+      if (distCenter > WORLD_RADIUS - 150) {
+        bot.desiredAngle = Math.atan2(-bot.y, -bot.x);
+        return;
+      }
+
+      if (bot.aiTimer <= 0) {
+        bot.aiTimer = 0.35 + Math.random() * 0.65;
+        if (bot.trail.length > 14 && Math.random() < 0.45) {
+          bot.desiredAngle = normalizeAngle(bot.angle + (Math.random() < 0.5 ? 1.35 : -1.35));
+        } else {
+          bot.desiredAngle = normalizeAngle(bot.angle + (Math.random() - 0.5) * 1.6);
+        }
+      }
+    }
+
+    function updateHumanSteering(dt) {
+      const human = players.find((p) => p.isHuman && p.alive);
+      if (!human) return;
+
+      let keyTurn = 0;
+      if (input.keys.left) keyTurn -= 1;
+      if (input.keys.right) keyTurn += 1;
+      if (keyTurn !== 0) {
+        human.desiredAngle = normalizeAngle(human.angle + keyTurn * TURN_RATE * dt * 1.4);
+        return;
+      }
+
+      if (input.targetAngle !== null) {
+        human.desiredAngle = input.targetAngle;
+      }
+    }
+
+    function distToSegmentSq(px, py, ax, ay, bx, by) {
+      const vx = bx - ax;
+      const vy = by - ay;
+      const wx = px - ax;
+      const wy = py - ay;
+      const lenSq = vx * vx + vy * vy;
+      let t = lenSq > 0 ? (wx * vx + wy * vy) / lenSq : 0;
+      t = Math.max(0, Math.min(1, t));
+      const cx = ax + t * vx;
+      const cy = ay + t * vy;
+      const dx = px - cx;
+      const dy = py - cy;
+      return dx * dx + dy * dy;
+    }
+
+    function updateSimulation(dt) {
+      if (!running) return;
+
+      updateHumanSteering(dt);
+
+      for (const p of players) {
+        if (!p.alive) continue;
+        if (!p.isHuman) updateBotSteering(p, dt);
+
+        const diff = normalizeAngle(p.desiredAngle - p.angle);
+        const maxStep = TURN_RATE * dt;
+        if (Math.abs(diff) <= maxStep) {
+          p.angle = p.desiredAngle;
+        } else {
+          p.angle = normalizeAngle(p.angle + Math.sign(diff) * maxStep);
+        }
+
+        p.x += Math.cos(p.angle) * p.speed * dt;
+        p.y += Math.sin(p.angle) * p.speed * dt;
+
+        if (Math.hypot(p.x, p.y) + p.radius >= WORLD_RADIUS) {
+          eliminatePlayer(p, null);
+          continue;
+        }
+
+        const insideOwn = isPointInTerritory(p, p.x, p.y);
+        if (!insideOwn) {
+          const lastPt = p.trail[p.trail.length - 1];
+          if (!lastPt || Math.hypot(p.x - lastPt.x, p.y - lastPt.y) >= TRAIL_SAMPLE_DIST) {
+            p.trail.push({ x: p.x, y: p.y });
+          }
+        } else if (p.trail.length > 0) {
+          captureTrailAsBlobs(p);
+        }
+      }
+
+      for (const attacker of players) {
+        if (!attacker.alive) continue;
+        for (const target of players) {
+          if (!target.alive || target.trail.length < 2) continue;
+          const hitDist = attacker.radius + 7;
+          const hitDistSq = hitDist * hitDist;
+
+          for (let i = 0; i < target.trail.length - 1; i++) {
+            const a = target.trail[i];
+            const b = target.trail[i + 1];
+            if (attacker.id === target.id && i > target.trail.length - 6) continue;
+
+            if (distToSegmentSq(attacker.x, attacker.y, a.x, a.y, b.x, b.y) <= hitDistSq) {
+              if (attacker.id === target.id) {
+                eliminatePlayer(target, null);
+              } else {
+                eliminatePlayer(target, attacker);
+              }
+              break;
+            }
+          }
+        }
+      }
+
+      computeStatsAndHUD();
+    }
+
+    function computeStatsAndHUD() {
+      const counts = new Map();
+      players.forEach((p) => counts.set(p.id, 0));
+
+      let totalSamples = 0;
+      for (let x = -WORLD_RADIUS; x <= WORLD_RADIUS; x += TERRITORY_SAMPLE_STEP) {
+        for (let y = -WORLD_RADIUS; y <= WORLD_RADIUS; y += TERRITORY_SAMPLE_STEP) {
+          if (x * x + y * y > WORLD_RADIUS * WORLD_RADIUS) continue;
+          totalSamples++;
+
+          for (let i = players.length - 1; i >= 0; i--) {
+            const p = players[i];
+            if (!p.alive) continue;
+            if (isPointInTerritory(p, x, y)) {
+              counts.set(p.id, counts.get(p.id) + 1);
+              break;
+            }
+          }
+        }
+      }
+
+      const sorted = [...players]
+        .filter((p) => p.alive)
+        .map((p) => {
+          const pct = totalSamples > 0 ? ((counts.get(p.id) || 0) / totalSamples) * 100 : 0;
+          p.areaEstimate = pct;
+          const totalScore = p.score + Math.round(pct * 45);
+          return { player: p, pct, totalScore };
+        })
+        .sort((a, b) => b.totalScore - a.totalScore);
+
+      const human = players.find((p) => p.isHuman);
+      if (human) {
+        const humanEntry = sorted.find((s) => s.player.id === human.id);
+        const pctVal = humanEntry ? humanEntry.pct : 0;
+        const scVal = humanEntry ? humanEntry.totalScore : human.score;
+        territoryPctEl.textContent = `${pctVal.toFixed(1)}%`;
+        scoreValEl.textContent = `${scVal}`;
+        killsValEl.textContent = `${human.kills}`;
+      }
+
+      lbListEl.innerHTML = sorted
+        .slice(0, 5)
+        .map(
+          (entry, idx) => `
+          <div class="lb-item">
+            <div class="lb-left">
+              <span>${idx + 1}.</span>
+              <span class="lb-dot" style="background:${entry.player.color.main}"></span>
+              <span class="lb-name">${entry.player.name}</span>
+            </div>
+            <span>${entry.pct.toFixed(1)}%</span>
+          </div>`
+        )
+        .join("");
+    }
+
+    function drawBackgroundGrid(camX, camY) {
+      const spacing = 44;
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 77, 141, 0.08)";
+      ctx.lineWidth = 1;
+
+      const startX = Math.floor((camX - viewW / 2) / spacing) * spacing;
+      const endX = Math.ceil((camX + viewW / 2) / spacing) * spacing;
+      const startY = Math.floor((camY - viewH / 2) / spacing) * spacing;
+      const endY = Math.ceil((camY + viewH / 2) / spacing) * spacing;
+
+      ctx.beginPath();
+      for (let x = startX; x <= endX; x += spacing) {
+        ctx.moveTo(x, startY);
+        ctx.lineTo(x, endY);
+      }
+      for (let y = startY; y <= endY; y += spacing) {
+        ctx.moveTo(startX, y);
+        ctx.lineTo(endX, y);
+      }
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, WORLD_RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = "#ff4d8d";
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPlayerTerritory(p) {
+      if (!p.alive || p.blobs.length === 0) return;
+      ctx.save();
+      ctx.fillStyle = p.color.light;
+      ctx.globalAlpha = 0.72;
+
+      for (const b of p.blobs) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawTrail(p) {
+      if (!p.alive || p.trail.length < 2) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(p.trail[0].x, p.trail[0].y);
+      for (let i = 1; i < p.trail.length; i++) {
+        ctx.lineTo(p.trail[i].x, p.trail[i].y);
+      }
+      ctx.lineTo(p.x, p.y);
+      ctx.strokeStyle = p.color.main;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = p.radius * 1.15;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPlayerHead(p) {
+      if (!p.alive) return;
+      ctx.save();
+
+      ctx.beginPath();
+      ctx.arc(p.x + 2, p.y + 4, p.radius, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(43, 23, 34, 0.16)";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fillStyle = p.color.main;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+
+      const eyeDist = p.radius * 0.42;
+      const ex = p.x + Math.cos(p.angle) * eyeDist;
+      const ey = p.y + Math.sin(p.angle) * eyeDist;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+
+      ctx.font = "700 12px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#2b1722";
+      ctx.fillText(p.name, p.x, p.y - p.radius - 8);
+
+      ctx.restore();
+    }
+
+    function drawJoystickOverlay() {
+      if (!input.activePointer) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(input.originX, input.originY, 44, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 77, 141, 0.14)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(255, 77, 141, 0.45)";
+      ctx.stroke();
+
+      const dx = input.currX - input.originX;
+      const dy = input.currY - input.originY;
+      const dist = Math.min(34, Math.hypot(dx, dy));
+      const ang = Math.atan2(dy, dx);
+      const kx = input.originX + Math.cos(ang) * dist;
+      const ky = input.originY + Math.sin(ang) * dist;
+
+      ctx.beginPath();
+      ctx.arc(kx, ky, 16, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 77, 141, 0.72)";
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, viewW, viewH);
+
+      const human = players.find((p) => p.isHuman);
+      const camX = human ? human.x : 0;
+      const camY = human ? human.y : 0;
+      const zoom = Math.min(viewW, viewH) < 520 ? 0.85 : 1.0;
+
+      ctx.save();
+      ctx.translate(viewW / 2, viewH / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-camX, -camY);
+
+      drawBackgroundGrid(camX, camY);
+
+      for (const p of players) drawPlayerTerritory(p);
+      for (const p of players) drawTrail(p);
+      for (const p of players) drawPlayerHead(p);
+
+      ctx.restore();
+
+      drawJoystickOverlay();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+
+      updateSimulation(dt);
+      render();
+
+      requestAnimationFrame(loop);
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (!running) return;
+      if (e.pointerType === "touch") {
+        if (input.activePointer) return;
+        input.activePointer = true;
+        input.pointerId = e.pointerId;
+        input.originX = e.clientX;
+        input.originY = e.clientY;
+        input.currX = e.clientX;
+        input.currY = e.clientY;
+      } else {
+        const human = players.find((p) => p.isHuman && p.alive);
+        if (human) {
+          const zoom = Math.min(viewW, viewH) < 520 ? 0.85 : 1.0;
+          const worldX = human.x + (e.clientX - viewW / 2) / zoom;
+          const worldY = human.y + (e.clientY - viewH / 2) / zoom;
+          input.targetAngle = Math.atan2(worldY - human.y, worldX - human.x);
+        }
+      }
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!running) return;
+      if (e.pointerType === "touch") {
+        if (!input.activePointer || e.pointerId !== input.pointerId) return;
+        input.currX = e.clientX;
+        input.currY = e.clientY;
+        const dx = input.currX - input.originX;
+        const dy = input.currY - input.originY;
+        if (Math.hypot(dx, dy) > 8) {
+          input.targetAngle = Math.atan2(dy, dx);
+        }
+      } else {
+        const human = players.find((p) => p.isHuman && p.alive);
+        if (human) {
+          const zoom = Math.min(viewW, viewH) < 520 ? 0.85 : 1.0;
+          const worldX = human.x + (e.clientX - viewW / 2) / zoom;
+          const worldY = human.y + (e.clientY - viewH / 2) / zoom;
+          if (Math.hypot(worldX - human.x, worldY - human.y) > 10) {
+            input.targetAngle = Math.atan2(worldY - human.y, worldX - human.x);
+          }
+        }
+      }
+    });
+
+    function releasePointer(e) {
+      if (input.activePointer && e.pointerId === input.pointerId) {
+        input.activePointer = false;
+        input.pointerId = null;
+      }
+    }
+
+    canvas.addEventListener("pointerup", releasePointer);
+    canvas.addEventListener("pointercancel", releasePointer);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") input.keys.left = true;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") input.keys.right = true;
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") input.keys.left = false;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") input.keys.right = false;
+    });
+
+    startBtn.addEventListener("click", startGame);
+    window.addEventListener("resize", resizeCanvas);
+
+    buildSwatches();
+    resizeCanvas();
+    requestAnimationFrame((t) => {
+      lastTime = t;
+      requestAnimationFrame(loop);
+    });
+  </script>
+</body>
+</html>
